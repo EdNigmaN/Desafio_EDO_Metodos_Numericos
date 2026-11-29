@@ -1,0 +1,1254 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Refugio Huellitas · Simulación de EDO (Heun y RK4)</title>
+
+<!-- ================= MathJax (LaTeX) ================= -->
+<script>
+  window.MathJax = {
+    tex: {
+      inlineMath: [['$', '$'], ['\\(', '\\)']],
+      displayMath: [['$$', '$$'], ['\\[', '\\]']]
+    },
+    options: {
+      skipHtmlTags: ['script', 'noscript', 'style', 'textarea', 'pre', 'code']
+    }
+  };
+</script>
+<script async src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
+
+<style>
+  /* ====================== ESTILOS ====================== */
+  :root {
+    --bg: #eef2f9;
+    --card: #ffffff;
+    --ink: #1b2333;
+    --muted: #5d6b85;
+    --line: #e2e7f0;
+    --accent: #2563eb;
+    --accent-dark: #1d4ed8;
+    --accent-2: #7c3aed;
+    --ok: #059669;
+    --err: #dc2626;
+    --shadow: 0 6px 24px rgba(23, 42, 84, .08);
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body {
+    margin: 0;
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+    background: var(--bg);
+    color: var(--ink);
+    line-height: 1.6;
+    font-size: 15.5px;
+  }
+
+  /* ---------- Cabecera ---------- */
+  header {
+    background: linear-gradient(135deg, #1e3a8a 0%, #2563eb 45%, #7c3aed 100%);
+    color: #fff;
+    padding: 46px 20px 52px;
+  }
+  .wrap { max-width: 1180px; margin: 0 auto; }
+  .badge {
+    display: inline-block;
+    background: rgba(255, 255, 255, .16);
+    border: 1px solid rgba(255, 255, 255, .32);
+    padding: 5px 13px;
+    border-radius: 999px;
+    font-size: 12.5px;
+    letter-spacing: .4px;
+    text-transform: uppercase;
+    font-weight: 600;
+  }
+  header h1 {
+    margin: 16px 0 10px;
+    font-size: clamp(24px, 3.6vw, 38px);
+    line-height: 1.18;
+    font-weight: 800;
+    letter-spacing: -.4px;
+  }
+  header p.sub {
+    margin: 0;
+    max-width: 860px;
+    font-size: 16px;
+    color: rgba(255, 255, 255, .9);
+  }
+
+  /* ---------- Tarjetas ---------- */
+  main { max-width: 1180px; margin: -26px auto 70px; padding: 0 20px; }
+  .card {
+    background: var(--card);
+    border-radius: 18px;
+    padding: 26px 28px;
+    margin-bottom: 22px;
+    box-shadow: var(--shadow);
+    border: 1px solid var(--line);
+  }
+  .card h2 {
+    margin: 0 0 14px;
+    font-size: 20px;
+    letter-spacing: -.2px;
+    display: flex;
+    align-items: center;
+    gap: 11px;
+    color: #14203a;
+  }
+  .card h2 .num {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 30px; height: 30px;
+    border-radius: 9px;
+    background: linear-gradient(135deg, var(--accent), var(--accent-2));
+    color: #fff;
+    font-size: 14.5px;
+    font-weight: 700;
+    flex: none;
+  }
+  .card h3 {
+    font-size: 16px;
+    margin: 22px 0 8px;
+    color: #1f2c4d;
+  }
+  .card p { margin: 0 0 12px; color: #333e57; }
+  .card ul { margin: 8px 0 12px; padding-left: 22px; color: #333e57; }
+  .card li { margin-bottom: 6px; }
+  .note {
+    background: #f1f6ff;
+    border-left: 4px solid var(--accent);
+    padding: 12px 16px;
+    border-radius: 0 10px 10px 0;
+    font-size: 14.5px;
+    color: #2b3a5c;
+    margin: 14px 0;
+  }
+  .note.warn {
+    background: #fff8ec;
+    border-left-color: #d97706;
+    color: #6b4a11;
+  }
+  .pill {
+    display: inline-block;
+    background: #eef3ff;
+    color: var(--accent-dark);
+    border: 1px solid #d6e2ff;
+    padding: 2px 10px;
+    border-radius: 999px;
+    font-size: 12.5px;
+    font-weight: 600;
+  }
+
+  /* ---------- Fórmulas ---------- */
+  .formula-box {
+    background: #fbfcff;
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    padding: 6px 18px;
+    margin: 14px 0;
+    overflow-x: auto;
+  }
+
+  /* ---------- Formulario ---------- */
+  .grid-inputs {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+    gap: 16px;
+    margin: 8px 0 18px;
+  }
+  .field label {
+    display: block;
+    font-size: 13.5px;
+    font-weight: 700;
+    color: #2b3a5c;
+    margin-bottom: 6px;
+  }
+  .field label .unit {
+    font-weight: 500;
+    color: var(--muted);
+    font-size: 12.5px;
+  }
+  .field input {
+    width: 100%;
+    padding: 11px 13px;
+    border: 1.5px solid #d5ddea;
+    border-radius: 10px;
+    font-size: 15px;
+    font-family: inherit;
+    color: var(--ink);
+    background: #fbfcff;
+    transition: border-color .15s, box-shadow .15s;
+  }
+  .field input:focus {
+    outline: none;
+    border-color: var(--accent);
+    box-shadow: 0 0 0 3px rgba(37, 99, 235, .14);
+    background: #fff;
+  }
+  .field input.invalid { border-color: var(--err); background: #fff5f5; }
+
+  .actions { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; }
+  button {
+    font-family: inherit;
+    font-size: 15px;
+    font-weight: 700;
+    border-radius: 11px;
+    padding: 12px 24px;
+    border: none;
+    cursor: pointer;
+    transition: transform .12s, box-shadow .12s, background .15s;
+  }
+  button.primary {
+    background: linear-gradient(135deg, var(--accent), var(--accent-2));
+    color: #fff;
+    box-shadow: 0 6px 16px rgba(37, 99, 235, .32);
+  }
+  button.primary:hover { transform: translateY(-1px); box-shadow: 0 9px 22px rgba(37, 99, 235, .4); }
+  button.ghost {
+    background: #f2f5fb;
+    color: #3b4a66;
+    border: 1.5px solid #dbe3f0;
+  }
+  button.ghost:hover { background: #e8eefa; }
+
+  .msg {
+    margin-top: 14px;
+    padding: 12px 16px;
+    border-radius: 10px;
+    font-size: 14.5px;
+    display: none;
+  }
+  .msg.error { display: block; background: #fef2f2; color: #991b1b; border: 1px solid #fecaca; }
+  .msg.ok    { display: block; background: #ecfdf5; color: #065f46; border: 1px solid #a7f3d0; }
+
+  /* ---------- Resultados ---------- */
+  #results.hidden { display: none; }
+
+  .kpi-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+    gap: 14px;
+    margin: 6px 0 8px;
+  }
+  .kpi {
+    background: linear-gradient(160deg, #f8faff, #eef3ff);
+    border: 1px solid #dde7fb;
+    border-radius: 14px;
+    padding: 15px 17px;
+  }
+  .kpi .label { font-size: 12.5px; text-transform: uppercase; letter-spacing: .5px; color: var(--muted); font-weight: 700; }
+  .kpi .value { font-size: 22px; font-weight: 800; color: #14203a; margin-top: 4px; letter-spacing: -.4px; }
+  .kpi .hint  { font-size: 12.5px; color: var(--muted); }
+
+  .table-wrap { overflow-x: auto; border: 1px solid var(--line); border-radius: 12px; margin: 12px 0; }
+  table { border-collapse: collapse; width: 100%; font-size: 13.6px; min-width: 660px; }
+  thead th {
+    background: #f2f6fd;
+    color: #24304d;
+    text-align: right;
+    padding: 11px 12px;
+    font-weight: 700;
+    border-bottom: 2px solid #dde5f2;
+    white-space: nowrap;
+    position: sticky; top: 0;
+  }
+  thead th:first-child, thead th:nth-child(2) { text-align: center; }
+  tbody td {
+    padding: 9px 12px;
+    text-align: right;
+    border-bottom: 1px solid #eef2f8;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+  tbody td:first-child, tbody td:nth-child(2) { text-align: center; color: var(--muted); }
+  tbody tr:nth-child(even) { background: #fafbfe; }
+  tbody tr:hover { background: #eff5ff; }
+  tbody tr.total-row { background: #eef4ff; font-weight: 700; }
+  .good { color: var(--ok); font-weight: 700; }
+  .bad  { color: var(--err); font-weight: 700; }
+
+  .chart-box {
+    background: #fbfcff;
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    padding: 12px 14px 6px;
+    margin: 14px 0 8px;
+  }
+  canvas.chart { width: 100%; height: 390px; display: block; }
+
+  .chart-tools {
+    display: flex; flex-wrap: wrap; gap: 18px; align-items: center;
+    margin: 10px 0 4px; font-size: 14px; color: #33405e;
+  }
+  .chart-tools label { display: inline-flex; align-items: center; gap: 7px; cursor: pointer; user-select: none; }
+  .chart-tools input[type="checkbox"] { width: 16px; height: 16px; accent-color: var(--accent); cursor: pointer; }
+
+  .conclusion {
+    background: linear-gradient(160deg, #f7fbff, #eef6ff);
+    border: 1px solid #d8e7fb;
+    border-radius: 14px;
+    padding: 18px 20px;
+    margin-top: 14px;
+  }
+  .conclusion h3 { margin-top: 0; }
+  .tag {
+    display: inline-block; font-size: 12px; font-weight: 700;
+    padding: 2px 9px; border-radius: 6px; margin-right: 6px;
+  }
+  .tag.heun { background: #dbeafe; color: #1e40af; }
+  .tag.rk4  { background: #fee2e2; color: #991b1b; }
+
+  footer {
+    text-align: center;
+    color: var(--muted);
+    font-size: 13px;
+    padding: 10px 20px 40px;
+  }
+
+  @media (max-width: 640px) {
+    .card { padding: 20px 17px; }
+    header { padding: 34px 16px 44px; }
+    canvas.chart { height: 320px; }
+  }
+</style>
+</head>
+<body>
+
+<!-- ====================== CABECERA ====================== -->
+<header>
+  <div class="wrap">
+    <span class="badge">Desafío individual · EDO de primer orden con condición inicial</span>
+    <h1>Refugio "Huellitas": equilibrio entre ingresos y adopciones</h1>
+    <p class="sub">
+      Modelado matemático de la población de mascotas de un refugio barrial mediante una EDO de primer orden.
+      Solución analítica exacta, método de Heun (RK2) y Runge–Kutta de 4.º orden (RK4), con análisis de errores.
+    </p>
+  </div>
+</header>
+
+<main>
+
+  <!-- ====================== 1. PROBLEMA ====================== -->
+  <section class="card">
+    <h2><span class="num">1</span> El problema y su contexto</h2>
+
+    <p><strong>Nombre del desafío:</strong> <em>“Huellitas en equilibrio: planificación del refugio de mascotas del barrio”</em>.</p>
+
+    <p><strong>Comunidad beneficiaria:</strong> el refugio de animales <strong>“Huellitas”</strong>, sus voluntarios, las familias adoptantes y el barrio donde opera. Atiende animales abandonados y los entrega en adopción responsable.</p>
+
+    <p><strong>Problema específico:</strong> el refugio no cuenta con una herramienta para anticipar cuántos animales tendrá en las próximas semanas. Ingresan animales abandonados a un ritmo aproximadamente constante, mientras que las adopciones ocurren a un ritmo proporcional al número de animales disponibles. Si la población crece sin control se produce <em>sobrepoblación</em> (gastos de alimento, espacio insuficiente, riesgo sanitario); si cae demasiado, se pierde capacidad de adopción y de respuesta ante nuevos abandonos.</p>
+
+    <p><strong>Relevancia:</strong> conocer la evolución y el punto de equilibrio permite planificar compras de alimento, campañas de adopción y jornadas de esterilización con semanas de anticipación.</p>
+
+    <p><strong>Pregunta del desafío:</strong> ¿cuántas mascotas habrá en el refugio en las próximas 24 semanas?, ¿la población se estabilizará en un valor sostenible?, y ¿qué tan precisas son las aproximaciones de Heun y RK4 frente a la solución analítica exacta?</p>
+
+    <p><strong>Meta cuantificable:</strong> determinar el número de mascotas en equilibrio $y^{*}$ y el tiempo $t_{10\%}$ necesario para reducir la diferencia inicial respecto al equilibrio a un 10 %.</p>
+
+    <div class="note">
+      <strong>Nota de honestidad académica:</strong> los valores de los parámetros usados por defecto son
+      <em>hipotéticos</em> y se declaran como tales. La simulación <strong>no</strong> constituye una predicción
+      comprobada: para validarla se necesitarían registros reales del refugio.
+    </div>
+  </section>
+
+  <!-- ====================== 2. MODELO ====================== -->
+  <section class="card">
+    <h2><span class="num">2</span> Modelo matemático</h2>
+
+    <h3>Variables y parámetros</h3>
+    <ul>
+      <li><strong>Variable dependiente:</strong> $y(t)$ = número de mascotas en el refugio en la semana $t$ &nbsp;[mascotas].</li>
+      <li><strong>Variable independiente:</strong> $t$ = tiempo &nbsp;[semanas].</li>
+      <li><strong>Parámetro $a$:</strong> tasa de ingreso de animales abandonados &nbsp;[mascotas/semana]. Se supone constante.</li>
+      <li><strong>Parámetro $b$:</strong> tasa específica de adopción &nbsp;[1/semana]. Cada animal tiene una probabilidad $b$ por semana de ser adoptado.</li>
+      <li><strong>Condición inicial:</strong> $y_0$ = número de mascotas en la semana 0 &nbsp;[mascotas].</li>
+      <li><strong>Intervalo de simulación:</strong> $0 \le t \le t_{\max}$ &nbsp;(por defecto $0 \le t \le 24$ semanas).</li>
+    </ul>
+
+    <h3>Ecuación diferencial y condición inicial</h3>
+    <div class="formula-box">
+      $$\frac{dy}{dt} = a - b\,y, \qquad y(0) = y_0$$
+    </div>
+    <p><strong>Justificación:</strong> es un balance de flujos. La <em>entrada</em> es constante ($a$ animales por semana) y la <em>salida</em> es proporcional al número de animales presentes ($b\,y$), porque cuantos más animales haya, más adopciones se concretan por semana.</p>
+
+    <h3>Supuestos del modelo</h3>
+    <ul>
+      <li>La tasa de ingreso $a$ es constante durante todo el intervalo.</li>
+      <li>La adopción es proporcional a la población disponible (modelo de tipo Malthusiano con inmigración).</li>
+      <li>No se consideran muertes, enfermedades ni traslados a otros refugios.</li>
+      <li>La población se trata como variable continua, lo cual es válido cuando $y \gg 1$.</li>
+      <li>$b > 0$ (siempre hay adopciones) y $a \ge 0$.</li>
+    </ul>
+
+    <h3>Punto de equilibrio</h3>
+    <div class="formula-box">
+      $$y^{*} = \frac{a}{b} \qquad \text{(se obtiene al imponer } \tfrac{dy}{dt}=0\text{)}$$
+    </div>
+
+    <h3>Solución analítica exacta</h3>
+    <div class="formula-box">
+      $$y(t) = \frac{a}{b} + \left(y_0 - \frac{a}{b}\right) e^{-b\,t}$$
+    </div>
+    <p><strong>Verificación por sustitución:</strong> derivando,</p>
+    <div class="formula-box">
+      $$y'(t) = -b\left(y_0 - \frac{a}{b}\right)e^{-bt} = a - b\left[\frac{a}{b} + \left(y_0-\frac{a}{b}\right)e^{-bt}\right] = a - b\,y(t)$$
+    </div>
+    <p>y en $t=0$: &nbsp;$y(0) = \dfrac{a}{b} + \left(y_0 - \dfrac{a}{b}\right)\cdot 1 = y_0$. &nbsp;✔ Cumple la EDO y la condición inicial.</p>
+
+    <h3>Métodos numéricos</h3>
+    <p><strong>Heun (Runge–Kutta de orden 2):</strong></p>
+    <div class="formula-box">
+      $$k_1 = f(t_i,\,y_i), \qquad k_2 = f(t_i + h,\; y_i + h\,k_1)$$
+      $$y_{i+1} = y_i + \frac{h}{2}\left(k_1 + k_2\right)$$
+    </div>
+    <p><strong>Runge–Kutta clásico de 4.º orden (RK4):</strong></p>
+    <div class="formula-box">
+      $$k_1 = f(t_i,\,y_i) \qquad k_2 = f\!\left(t_i+\tfrac{h}{2},\; y_i+\tfrac{h}{2}k_1\right)$$
+      $$k_3 = f\!\left(t_i+\tfrac{h}{2},\; y_i+\tfrac{h}{2}k_2\right) \qquad k_4 = f\!\left(t_i+h,\; y_i+h\,k_3\right)$$
+      $$y_{i+1} = y_i + \frac{h}{6}\left(k_1 + 2k_2 + 2k_3 + k_4\right)$$
+    </div>
+
+    <h3>Medidas de error</h3>
+    <div class="formula-box">
+      $$E_i = \left|\,y(t_i) - y_i\,\right| \qquad\qquad
+        \varepsilon_i = \frac{\left|\,y(t_i) - y_i\,\right|}{\left|\,y(t_i)\right|}\times 100\% \quad \text{(si } y(t_i)\neq 0\text{)}$$
+    </div>
+  </section>
+
+  <!-- ====================== 3. SIMULADOR ====================== -->
+  <section class="card">
+    <h2><span class="num">3</span> Panel de simulación</h2>
+    <p>Ajusta la condición inicial, los parámetros, el tamaño de paso y el tiempo de simulación. Todas las entradas incluyen sus unidades.</p>
+
+    <div class="grid-inputs">
+      <div class="field">
+        <label for="in-y0">Condición inicial $y_0$ <span class="unit">[mascotas]</span></label>
+        <input type="number" id="in-y0" value="60" step="1" min="0" />
+      </div>
+      <div class="field">
+        <label for="in-a">Tasa de ingreso $a$ <span class="unit">[mascotas/semana]</span></label>
+        <input type="number" id="in-a" value="8" step="0.5" min="0" />
+      </div>
+      <div class="field">
+        <label for="in-b">Tasa de adopción $b$ <span class="unit">[1/semana]</span></label>
+        <input type="number" id="in-b" value="0.25" step="0.01" min="0.0001" />
+      </div>
+      <div class="field">
+        <label for="in-h">Tamaño de paso $h$ <span class="unit">[semanas]</span></label>
+        <input type="number" id="in-h" value="2" step="0.1" min="0.01" />
+      </div>
+      <div class="field">
+        <label for="in-tmax">Tiempo de simulación $t_{\max}$ <span class="unit">[semanas]</span></label>
+        <input type="number" id="in-tmax" value="24" step="1" min="1" />
+      </div>
+    </div>
+
+    <div class="actions">
+      <button class="primary" id="btn-run">▶ Ejecutar simulación</button>
+      <button class="ghost" id="btn-reset">↺ Restaurar valores por defecto</button>
+    </div>
+
+    <div class="msg" id="msg"></div>
+  </section>
+
+  <!-- ====================== 4. RESULTADOS ====================== -->
+  <section class="card hidden" id="results">
+    <h2><span class="num">4</span> Resultados de la simulación</h2>
+
+    <h3>4.1 Resumen del modelo con los parámetros ingresados</h3>
+    <div class="kpi-grid" id="kpis"></div>
+    <div class="note" id="analitica-texto"></div>
+
+    <h3>4.2 Gráfica comparativa: solución analítica, Heun y RK4</h3>
+    <div class="chart-tools">
+      <label><input type="checkbox" id="chk-h2" checked /> Mostrar también las curvas con $h/2$</label>
+      <span class="pill" id="legend-h"></span>
+    </div>
+    <div class="chart-box">
+      <canvas id="chart-main" class="chart"></canvas>
+    </div>
+
+    <h3>4.3 Tabla comparativa por pasos/iteraciones (paso $h$)</h3>
+    <p id="tabla-nota" style="font-size:14px;color:#5d6b85;"></p>
+    <div class="table-wrap">
+      <table id="tabla-pasos">
+        <thead>
+          <tr>
+            <th>i</th>
+            <th>t [sem]</th>
+            <th>y exacta</th>
+            <th>y Heun</th>
+            <th>y RK4</th>
+            <th>|E| Heun</th>
+            <th>|E| RK4</th>
+            <th>ε% Heun</th>
+            <th>ε% RK4</th>
+          </tr>
+        </thead>
+        <tbody></tbody>
+      </table>
+    </div>
+
+    <h3>4.4 Convergencia: comparación de dos tamaños de paso ($h$ y $h/2$)</h3>
+    <div class="table-wrap">
+      <table id="tabla-convergencia">
+        <thead>
+          <tr>
+            <th>Método</th>
+            <th>Paso h [sem]</th>
+            <th>N.º de pasos</th>
+            <th>Error abs. máximo</th>
+            <th>Error rel. máximo [%]</th>
+            <th>Error abs. en t final</th>
+            <th>Orden observado</th>
+          </tr>
+        </thead>
+        <tbody></tbody>
+      </table>
+    </div>
+
+    <h3>4.5 Visualización del error absoluto</h3>
+    <div class="chart-box">
+      <canvas id="chart-error" class="chart"></canvas>
+    </div>
+
+    <h3>4.6 Interpretación y conclusiones</h3>
+    <div class="conclusion" id="interpretacion"></div>
+  </section>
+
+</main>
+
+<footer>
+  Simulación educativa · EDO de primer orden · Heun (RK2) y Runge–Kutta de 4.º orden · Parámetros hipotéticos.
+</footer>
+
+<script>
+/* =====================================================================
+   1. UTILIDADES DE FORMATO
+   ===================================================================== */
+function nf(x, d = 4) {
+  if (x === null || x === undefined || !isFinite(x)) return '—';
+  if (x === 0) return '0';
+  const ax = Math.abs(x);
+  if (ax >= 1e-3 && ax < 1e6) return x.toFixed(d);
+  return x.toExponential(3);
+}
+function nfInt(x) {
+  if (!isFinite(x)) return '—';
+  return Math.round(x).toLocaleString('es-ES');
+}
+function fmtTick(v) {
+  if (v === 0) return '0';
+  const av = Math.abs(v);
+  if (av >= 1e-3 && av < 1e5) return String(Math.round(v * 1000) / 1000);
+  return v.toExponential(0);
+}
+
+/* =====================================================================
+   2. MODELO MATEMÁTICO
+   ===================================================================== */
+// f(t, y) = a - b*y
+function fRHS(t, y, a, b) { return a - b * y; }
+
+// Solución analítica exacta: y(t) = a/b + (y0 - a/b) * exp(-b*t)
+function exactSolution(t, y0, a, b) {
+  const yeq = a / b;
+  return yeq + (y0 - yeq) * Math.exp(-b * t);
+}
+
+/* ------------------- MÉTODO DE HEUN (RK2) ------------------- */
+function heunMethod(y0, a, b, h, tmax) {
+  const n = Math.max(1, Math.round(tmax / h));
+  const rows = [{ i: 0, t: 0, y: y0 }];
+  let y = y0;
+  for (let i = 1; i <= n; i++) {
+    const t = (i - 1) * h;
+    const k1 = fRHS(t, y, a, b);
+    const k2 = fRHS(t + h, y + h * k1, a, b);
+    y = y + (h / 2) * (k1 + k2);
+    rows.push({ i: i, t: i * h, y: y });
+  }
+  return rows;
+}
+
+/* ------------------- MÉTODO RK4 CLÁSICO ------------------- */
+function rk4Method(y0, a, b, h, tmax) {
+  const n = Math.max(1, Math.round(tmax / h));
+  const rows = [{ i: 0, t: 0, y: y0 }];
+  let y = y0;
+  for (let i = 1; i <= n; i++) {
+    const t = (i - 1) * h;
+    const k1 = fRHS(t, y, a, b);
+    const k2 = fRHS(t + h / 2, y + (h / 2) * k1, a, b);
+    const k3 = fRHS(t + h / 2, y + (h / 2) * k2, a, b);
+    const k4 = fRHS(t + h, y + h * k3, a, b);
+    y = y + (h / 6) * (k1 + 2 * k2 + 2 * k3 + k4);
+    rows.push({ i: i, t: i * h, y: y });
+  }
+  return rows;
+}
+
+/* --------------- CÁLCULO DE ERRORES CONTRA LA EXACTA --------------- */
+function computeErrors(rows, y0, a, b) {
+  return rows.map(function (r) {
+    const ex = exactSolution(r.t, y0, a, b);
+    const absErr = Math.abs(ex - r.y);
+    const relErr = Math.abs(ex) > 1e-12 ? (absErr / Math.abs(ex)) * 100 : null;
+    return { i: r.i, t: r.t, y: r.y, exact: ex, absErr: absErr, relErr: relErr };
+  });
+}
+
+function summaryStats(rows) {
+  let maxAbs = 0, maxRel = 0;
+  for (let k = 0; k < rows.length; k++) {
+    if (rows[k].absErr > maxAbs) maxAbs = rows[k].absErr;
+    if (rows[k].relErr !== null && rows[k].relErr > maxRel) maxRel = rows[k].relErr;
+  }
+  const last = rows[rows.length - 1];
+  return {
+    maxAbs: maxAbs,
+    maxRel: maxRel,
+    finalAbs: last.absErr,
+    finalRel: last.relErr,
+    nSteps: rows.length - 1,
+    finalT: last.t
+  };
+}
+
+/* =====================================================================
+   3. GRÁFICAS (canvas puro)
+   ===================================================================== */
+function niceTicks(min, max, count) {
+  const span = max - min;
+  if (!(span > 0)) return [min];
+  const raw = span / count;
+  const mag = Math.pow(10, Math.floor(Math.log10(raw)));
+  const norm = raw / mag;
+  let step;
+  if (norm <= 1) step = 1;
+  else if (norm <= 2) step = 2;
+  else if (norm <= 5) step = 5;
+  else step = 10;
+  step *= mag;
+  const start = Math.ceil(min / step) * step;
+  const ticks = [];
+  for (let v = start; v <= max + step * 1e-9; v += step) ticks.push(v);
+  return ticks;
+}
+
+function logTicks(min, max) {
+  const ticks = [];
+  const lo = Math.floor(Math.log10(min));
+  const hi = Math.ceil(Math.log10(max));
+  for (let e = lo; e <= hi; e++) {
+    const v = Math.pow(10, e);
+    if (v >= min * 0.98 && v <= max * 1.02) ticks.push(v);
+  }
+  return ticks;
+}
+
+function drawPlot(canvas, series, cfg) {
+  cfg = cfg || {};
+  const dpr = window.devicePixelRatio || 1;
+  const rect = canvas.getBoundingClientRect();
+  const W = Math.max(rect.width, 320);
+  const H = Math.max(rect.height, 240);
+  canvas.width = Math.round(W * dpr);
+  canvas.height = Math.round(H * dpr);
+  const ctx = canvas.getContext('2d');
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.clearRect(0, 0, W, H);
+
+  const pad = { l: 70, r: 22, t: 48, b: 52 };
+  const pw = W - pad.l - pad.r;
+  const ph = H - pad.t - pad.b;
+
+  const allPts = [];
+  series.forEach(function (s) { s.points.forEach(function (p) { allPts.push(p); }); });
+  if (allPts.length === 0) return;
+
+  let xMin = cfg.xMin !== undefined ? cfg.xMin : Math.min.apply(null, allPts.map(function (p) { return p.x; }));
+  let xMax = cfg.xMax !== undefined ? cfg.xMax : Math.max.apply(null, allPts.map(function (p) { return p.x; }));
+
+  let yMin, yMax;
+  if (cfg.logY) {
+    let positives = allPts.map(function (p) { return p.y; }).filter(function (v) { return v > 0; });
+    if (positives.length === 0) positives = [1e-15];
+    const rawMin = Math.min.apply(null, positives);
+    const rawMax = Math.max.apply(null, positives);
+    yMin = rawMin / 5;
+    yMax = rawMax * 5;
+    if (!(yMax / yMin > 1.0001)) { yMin = rawMin / 10; yMax = rawMax * 10; }
+    if (yMin <= 0) yMin = 1e-16;
+  } else {
+    yMin = Math.min.apply(null, allPts.map(function (p) { return p.y; }));
+    yMax = Math.max.apply(null, allPts.map(function (p) { return p.y; }));
+    if (!(yMax - yMin > 1e-12)) { yMax = yMin + 1; }
+    const ypad = (yMax - yMin) * 0.10;
+    yMin -= ypad;
+    yMax += ypad;
+  }
+  if (!(xMax - xMin > 1e-12)) xMax = xMin + 1;
+
+  const X = function (v) { return pad.l + (v - xMin) / (xMax - xMin) * pw; };
+  const Y = cfg.logY
+    ? function (v) {
+        const vv = Math.max(v, yMin);
+        return pad.t + ph - (Math.log10(vv) - Math.log10(yMin)) / (Math.log10(yMax) - Math.log10(yMin)) * ph;
+      }
+    : function (v) { return pad.t + ph - (v - yMin) / (yMax - yMin) * ph; };
+
+  // Fondo
+  ctx.fillStyle = '#fbfcff';
+  ctx.fillRect(pad.l, pad.t, pw, ph);
+
+  // Ticks
+  const xt = niceTicks(xMin, xMax, 8);
+  const yt = cfg.logY ? logTicks(yMin, yMax) : niceTicks(yMin, yMax, 6);
+
+  ctx.strokeStyle = '#e8edf7';
+  ctx.lineWidth = 1;
+  ctx.font = '12px system-ui, sans-serif';
+  ctx.fillStyle = '#5d6b85';
+
+  xt.forEach(function (v) {
+    const x = X(v);
+    ctx.beginPath(); ctx.moveTo(x, pad.t); ctx.lineTo(x, pad.t + ph); ctx.stroke();
+    ctx.textAlign = 'center'; ctx.textBaseline = 'top';
+    ctx.fillText(fmtTick(v), x, pad.t + ph + 9);
+  });
+  yt.forEach(function (v) {
+    const y = Y(v);
+    ctx.beginPath(); ctx.moveTo(pad.l, y); ctx.lineTo(pad.l + pw, y); ctx.stroke();
+    ctx.textAlign = 'right'; ctx.textBaseline = 'middle';
+    ctx.fillText(fmtTick(v), pad.l - 11, y);
+  });
+
+  // Ejes
+  ctx.strokeStyle = '#9aa7bd';
+  ctx.lineWidth = 1.6;
+  ctx.beginPath();
+  ctx.moveTo(pad.l, pad.t);
+  ctx.lineTo(pad.l, pad.t + ph);
+  ctx.lineTo(pad.l + pw, pad.t + ph);
+  ctx.stroke();
+
+  // Etiquetas de ejes
+  ctx.fillStyle = '#374151';
+  ctx.font = '13px system-ui, sans-serif';
+  ctx.textAlign = 'center'; ctx.textBaseline = 'top';
+  ctx.fillText(cfg.xLabel || 't', pad.l + pw / 2, pad.t + ph + 30);
+
+  ctx.save();
+  ctx.translate(20, pad.t + ph / 2);
+  ctx.rotate(-Math.PI / 2);
+  ctx.textBaseline = 'middle';
+  ctx.fillText(cfg.yLabel || 'y', 0, 0);
+  ctx.restore();
+
+  // Título
+  if (cfg.title) {
+    ctx.fillStyle = '#14203a';
+    ctx.font = 'bold 14px system-ui, sans-serif';
+    ctx.textAlign = 'left'; ctx.textBaseline = 'top';
+    ctx.fillText(cfg.title, pad.l, 14);
+  }
+
+  // Series
+  series.forEach(function (s) {
+    if (!s.points || s.points.length === 0) return;
+    ctx.save();
+    ctx.strokeStyle = s.color;
+    ctx.lineWidth = s.width || 2.2;
+    ctx.lineJoin = 'round';
+    ctx.lineCap = 'round';
+    if (s.dash) ctx.setLineDash(s.dash);
+    ctx.beginPath();
+    s.points.forEach(function (p, idx) {
+      const px = X(p.x), py = Y(p.y);
+      if (idx === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+    });
+    ctx.stroke();
+    ctx.restore();
+
+    if (s.marker && s.points.length <= 45) {
+      s.points.forEach(function (p) {
+        const px = X(p.x), py = Y(p.y);
+        ctx.fillStyle = s.color;
+        ctx.beginPath();
+        if (s.marker === 'square') ctx.rect(px - 3, py - 3, 6, 6);
+        else ctx.arc(px, py, 3.2, 0, Math.PI * 2);
+        ctx.fill();
+      });
+    }
+  });
+
+  // Leyenda
+  let lx = pad.l + 8;
+  const ly = pad.t + 8;
+  ctx.font = '12.5px system-ui, sans-serif';
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'middle';
+  series.forEach(function (s) {
+    if (!s.name) return;
+    ctx.strokeStyle = s.color;
+    ctx.lineWidth = s.width || 2.2;
+    ctx.save();
+    if (s.dash) ctx.setLineDash(s.dash);
+    ctx.beginPath();
+    ctx.moveTo(lx, ly);
+    ctx.lineTo(lx + 22, ly);
+    ctx.stroke();
+    ctx.restore();
+    ctx.fillStyle = '#33405e';
+    ctx.fillText(s.name, lx + 28, ly);
+    lx += 32 + ctx.measureText(s.name).width + 20;
+  });
+}
+
+/* =====================================================================
+   4. VALIDACIÓN Y LECTURA DE ENTRADAS
+   ===================================================================== */
+function readNumber(id) {
+  const el = document.getElementById(id);
+  const raw = String(el.value).replace(',', '.').trim();
+  if (raw === '') return { ok: false, val: NaN, el: el, msg: 'campo vacío' };
+  const v = Number(raw);
+  if (!isFinite(v)) return { ok: false, val: NaN, el: el, msg: 'no es un número válido' };
+  return { ok: true, val: v, el: el, msg: '' };
+}
+
+function validateParams() {
+  const errors = [];
+  ['in-y0', 'in-a', 'in-b', 'in-h', 'in-tmax'].forEach(function (id) {
+    document.getElementById(id).classList.remove('invalid');
+  });
+
+  const Y0 = readNumber('in-y0');
+  const A  = readNumber('in-a');
+  const B  = readNumber('in-b');
+  const H  = readNumber('in-h');
+  const T  = readNumber('in-tmax');
+
+  if (!Y0.ok || Y0.val < 0) { errors.push('La condición inicial y₀ debe ser un número ≥ 0 [mascotas].'); Y0.el.classList.add('invalid'); }
+  if (!A.ok || A.val < 0)  { errors.push('La tasa de ingreso a debe ser un número ≥ 0 [mascotas/semana].'); A.el.classList.add('invalid'); }
+  if (!B.ok || B.val <= 0) { errors.push('La tasa de adopción b debe ser un número > 0 [1/semana].'); B.el.classList.add('invalid'); }
+  if (!H.ok || H.val <= 0) { errors.push('El tamaño de paso h debe ser un número > 0 [semanas].'); H.el.classList.add('invalid'); }
+  if (!T.ok || T.val <= 0) { errors.push('El tiempo de simulación t_max debe ser un número > 0 [semanas].'); T.el.classList.add('invalid'); }
+
+  if (errors.length === 0) {
+    if (H.val > T.val) errors.push('El tamaño de paso h no puede ser mayor que el tiempo de simulación t_max.');
+    const n = Math.round(T.val / H.val);
+    if (n < 1) errors.push('Con ese h y ese t_max no se realiza ningún paso. Reduce h o aumenta t_max.');
+    if (n > 5000) errors.push('El número de pasos (' + n + ') es demasiado grande. Aumenta h o reduce t_max.');
+    if (n > 5000) H.el.classList.add('invalid');
+  }
+
+  return {
+    ok: errors.length === 0,
+    errors: errors,
+    params: { y0: Y0.val, a: A.val, b: B.val, h: H.val, tmax: T.val }
+  };
+}
+
+function showMessage(text, type) {
+  const box = document.getElementById('msg');
+  box.className = 'msg ' + type;
+  box.innerHTML = text;
+}
+
+/* =====================================================================
+   5. CONSTRUCCIÓN DE TABLAS Y RESULTADOS
+   ===================================================================== */
+function buildRowsTable(rowsHeun, rowsRK4) {
+  const tbody = document.querySelector('#tabla-pasos tbody');
+  const MAX_ROWS = 100;
+  const total = rowsHeun.length;
+  const n = Math.min(total, MAX_ROWS);
+  let html = '';
+
+  for (let k = 0; k < n; k++) {
+    const hRow = rowsHeun[k];
+    const rRow = rowsRK4[k];
+    const relH = hRow.relErr === null ? '—' : nf(hRow.relErr, 5);
+    const relR = rRow.relErr === null ? '—' : nf(rRow.relErr, 5);
+    html += '<tr>' +
+      '<td>' + hRow.i + '</td>' +
+      '<td>' + nf(hRow.t, 3) + '</td>' +
+      '<td>' + nf(hRow.exact, 5) + '</td>' +
+      '<td>' + nf(hRow.y, 5) + '</td>' +
+      '<td>' + nf(rRow.y, 5) + '</td>' +
+      '<td>' + nf(hRow.absErr, 6) + '</td>' +
+      '<td>' + nf(rRow.absErr, 6) + '</td>' +
+      '<td>' + relH + '</td>' +
+      '<td>' + relR + '</td>' +
+      '</tr>';
+  }
+  tbody.innerHTML = html;
+
+  const nota = document.getElementById('tabla-nota');
+  if (total > MAX_ROWS) {
+    nota.textContent = 'Se muestran las primeras ' + MAX_ROWS + ' filas de un total de ' + total + '.';
+  } else {
+    nota.textContent = 'Se muestran las ' + total + ' iteraciones (incluyendo t = 0).';
+  }
+}
+
+function buildConvergenceTable(sH, sH2, sR, sR2) {
+  const tbody = document.querySelector('#tabla-convergencia tbody');
+
+  function observedOrder(e1, e2) {
+    if (!(e1 > 0) || !(e2 > 0)) return null;
+    const p = Math.log2(e1 / e2);
+    return isFinite(p) ? p : null;
+  }
+
+  const pH = observedOrder(sH.maxAbs, sH2.maxAbs);
+  const pR = observedOrder(sR.maxAbs, sR2.maxAbs);
+
+  function row(name, tag, st, order, best) {
+    const cls = best ? ' class="total-row"' : '';
+    return '<tr' + cls + '>' +
+      '<td style="text-align:left;color:#1b2333;font-weight:600;">' + tag + ' ' + name + '</td>' +
+      '<td>' + nf(st.h, 3) + '</td>' +
+      '<td>' + st.nSteps + '</td>' +
+      '<td>' + nf(st.maxAbs, 8) + '</td>' +
+      '<td>' + nf(st.maxRel, 8) + '</td>' +
+      '<td>' + nf(st.finalAbs, 8) + '</td>' +
+      '<td>' + (order === null ? '—' : nf(order, 3)) + '</td>' +
+      '</tr>';
+  }
+
+  tbody.innerHTML =
+    row('', '<span class="tag heun">Heun</span>', sH, null, false) +
+    row('', '<span class="tag heun">Heun</span>', sH2, pH, false) +
+    row('', '<span class="tag rk4">RK4</span>', sR, null, false) +
+    row('', '<span class="tag rk4">RK4</span>', sR2, pR, false);
+}
+
+function buildKPIs(params, sH, sR, sH2, sR2) {
+  const yeq = params.a / params.b;
+  const gap0 = params.y0 - yeq;
+  const t10 = (Math.abs(gap0) > 1e-12 && params.b > 0) ? Math.log(10) / params.b : 0;
+
+  document.getElementById('kpis').innerHTML =
+    '<div class="kpi"><div class="label">Equilibrio y* = a/b</div>' +
+      '<div class="value">' + nf(yeq, 2) + '</div>' +
+      '<div class="hint">mascotas (valor sostenible)</div></div>' +
+    '<div class="kpi"><div class="label">Diferencia inicial |y₀ − y*|</div>' +
+      '<div class="value">' + nf(Math.abs(gap0), 2) + '</div>' +
+      '<div class="hint">mascotas por encima/debajo del equilibrio</div></div>' +
+    '<div class="kpi"><div class="label">Tiempo al 10 % de la brecha</div>' +
+      '<div class="value">' + nf(t10, 2) + '</div>' +
+      '<div class="hint">semanas (t₁₀ = ln 10 / b)</div></div>' +
+    '<div class="kpi"><div class="label">Error máx. Heun (h)</div>' +
+      '<div class="value">' + nf(sH.maxAbs, 6) + '</div>' +
+      '<div class="hint">mascotas</div></div>' +
+    '<div class="kpi"><div class="label">Error máx. RK4 (h)</div>' +
+      '<div class="value">' + nf(sR.maxAbs, 6) + '</div>' +
+      '<div class="hint">mascotas</div></div>' +
+    '<div class="kpi"><div class="label">Población final exacta</div>' +
+      '<div class="value">' + nf(exactSolution(sH.finalT, params.y0, params.a, params.b), 2) + '</div>' +
+      '<div class="hint">mascotas en t = ' + nf(sH.finalT, 2) + ' sem</div></div>';
+
+  document.getElementById('analitica-texto').innerHTML =
+    '<strong>Solución analítica con los parámetros ingresados:</strong><br>' +
+    'y(t) = ' + nf(yeq, 4) + ' + (' + nf(params.y0, 4) + ' − ' + nf(yeq, 4) + ')·e<sup>−' + nf(params.b, 4) + '·t</sup>' +
+    ' = ' + nf(yeq, 4) + ' + (' + nf(gap0, 4) + ')·e<sup>−' + nf(params.b, 4) + '·t</sup><br>' +
+    'Verificación en t = 0: y(0) = ' + nf(yeq, 4) + ' + (' + nf(gap0, 4) + ') = <strong>' + nf(params.y0, 4) + '</strong> ✔ (coincide con y₀).';
+}
+
+/* =====================================================================
+   6. INTERPRETACIÓN Y CONCLUSIONES
+   ===================================================================== */
+function buildInterpretation(params, sH, sR, sH2, sR2) {
+  const yeq = params.a / params.b;
+  const gap0 = params.y0 - yeq;
+  const absGap = Math.abs(gap0);
+  const t10 = params.b > 0 ? Math.log(10) / params.b : 0;
+
+  // Dirección
+  let direccion, explicacionDir;
+  if (absGap < 1e-9) {
+    direccion = 'permanece en equilibrio';
+    explicacionDir = 'La población inicial ya coincide con el punto de equilibrio, por lo que el número de mascotas se mantendrá prácticamente constante en el tiempo.';
+  } else if (gap0 > 0) {
+    direccion = 'desciende hacia el equilibrio';
+    explicacionDir = 'Como la población inicial (' + nf(params.y0, 1) + ' mascotas) es mayor que el equilibrio (' + nf(yeq, 1) + '), las adopciones superan a los ingresos y el número de animales disminuye semana a semana hasta estabilizarse.';
+  } else {
+    direccion = 'asciende hacia el equilibrio';
+    explicacionDir = 'Como la población inicial (' + nf(params.y0, 1) + ' mascotas) es menor que el equilibrio (' + nf(yeq, 1) + '), los ingresos superan a las adopciones y el número de animales aumenta hasta estabilizarse.';
+  }
+
+  const finalExact = exactSolution(sH.finalT, params.y0, params.a, params.b);
+  const errHeunFinal = Math.abs(finalExact - sH ? 0 : 0);
+
+  // Comparación de métodos
+  const rk4Mejor = sR.maxAbs < sH.maxAbs;
+  const mejorMetodo = rk4Mejor ? 'RK4' : 'Heun';
+  const factor = (Math.min(sH.maxAbs, sR.maxAbs) > 0 && Math.max(sH.maxAbs, sR.maxAbs) > 0)
+    ? (Math.max(sH.maxAbs, sR.maxAbs) / Math.max(Math.min(sH.maxAbs, sR.maxAbs), 1e-15))
+    : null;
+
+  const orderH = (sH2.maxAbs > 0 && sH.maxAbs > 0) ? Math.log2(sH.maxAbs / sH2.maxAbs) : null;
+  const orderR = (sR2.maxAbs > 0 && sR.maxAbs > 0) ? Math.log2(sR.maxAbs / sR2.maxAbs) : null;
+
+  // Método con menor error al reducir h
+  const mejorReduccion = (sH2.maxAbs < sH.maxAbs) || (sR2.maxAbs < sR.maxAbs);
+
+  let html = '';
+
+  html += '<h3>¿Qué significan estos resultados para la comunidad?</h3>';
+  html += '<p>El modelo indica que el refugio “Huellitas” tiende naturalmente a un <strong>punto de equilibrio de ' +
+          nf(yeq, 2) + ' mascotas</strong> (calculado como y* = a/b = ' + nf(params.a, 2) + ' / ' + nf(params.b, 4) + '). ' +
+          explicacionDir + '</p>';
+
+  if (absGap > 1e-9 && params.b > 0) {
+    html += '<p>La diferencia inicial respecto al equilibrio es de <strong>' + nf(absGap, 2) + ' mascotas</strong>. ' +
+            'Con la tasa de adopción actual, esa diferencia se reduce al 10 % en aproximadamente <strong>' +
+            nf(t10, 2) + ' semanas</strong> (t = ln 10 / b). En ese momento la población estará alrededor de ' +
+            nf(yeq + Math.sign(gap0) * absGap * 0.10, 2) + ' mascotas.</p>';
+  }
+
+  html += '<p>Para el voluntariado esto se traduce en una herramienta de planificación: permite estimar cuánto alimento, ' +
+          'espacio y personal se necesitará en las próximas ' + nf(params.tmax, 1) + ' semanas, y en qué momento ' +
+          'conviene intensificar las campañas de adopción o, por el contrario, moderarlas.</p>';
+
+  html += '<h3>¿Qué tan precisas son las aproximaciones de Heun y RK4?</h3>';
+  html += '<p>Con un paso <strong>h = ' + nf(params.h, 3) + ' semanas</strong> (' + sH.nSteps + ' iteraciones):</p>';
+  html += '<ul>';
+  html += '<li><span class="tag heun">Heun</span> Error absoluto máximo = <strong>' + nf(sH.maxAbs, 6) +
+          '</strong> mascotas; error relativo máximo = <strong>' + nf(sH.maxRel, 6) + ' %</strong>.</li>';
+  html += '<li><span class="tag rk4">RK4</span> Error absoluto máximo = <strong>' + nf(sR.maxAbs, 6) +
+          '</strong> mascotas; error relativo máximo = <strong>' + nf(sR.maxRel, 6) + ' %</strong>.</li>';
+  html += '</ul>';
+
+  html += '<p>Al reducir el paso a <strong>h/2 = ' + nf(params.h / 2, 3) + ' semanas</strong> (' + sH2.nSteps + ' iteraciones):</p>';
+  html += '<ul>';
+  html += '<li><span class="tag heun">Heun</span> Error absoluto máximo = ' + nf(sH2.maxAbs, 8) +
+          ' mascotas' + (orderH !== null ? ' → orden observado ≈ <strong>' + nf(orderH, 2) + '</strong>' : '') + '.</li>';
+  html += '<li><span class="tag rk4">RK4</span> Error absoluto máximo = ' + nf(sR2.maxAbs, 8) +
+          ' mascotas' + (orderR !== null ? ' → orden observado ≈ <strong>' + nf(orderR, 2) + '</strong>' : '') + '.</li>';
+  html += '</ul>';
+
+  html += '<p>El <strong>método que produjo menor error fue ' + mejorMetodo + '</strong>' +
+          (factor !== null && factor > 1.0001 ? ', con un error aproximadamente ' + nf(factor, 2) + ' veces menor que el del otro método' : '') +
+          '. Esto es coherente con la teoría: RK4 es de orden 4 y Heun de orden 2, por lo que al dividir h entre 2 el error de Heun ' +
+          'debería caer cerca de 4 veces y el de RK4 cerca de 16 veces.</p>';
+
+  html += '<p><strong>Respuesta a la pregunta del desafío:</strong> la EDO de primer orden permite comprender y anticipar ' +
+          'la dinámica del refugio: la población ' + direccion + ' y se estabiliza en ' + nf(yeq, 2) + ' mascotas, ' +
+          'alcanzando el 90 % del ajuste en unas ' + nf(t10, 2) + ' semanas. En cuanto a la precisión, ' +
+          'ambas aproximaciones son útiles, pero <strong>' + mejorMetodo + '</strong> reproduce la solución exacta con un error ' +
+          'prácticamente despreciable, mientras que Heun requiere pasos más pequeños para alcanzar una precisión comparable.</p>';
+
+  html += '<h3>Limitaciones del modelo</h3>';
+  html += '<ul>';
+  html += '<li>Los parámetros <em>a</em> y <em>b</em> son <strong>hipotéticos</strong>; con datos reales del refugio los resultados cambiarían.</li>';
+  html += '<li>Se supone que la tasa de ingreso <em>a</em> es constante, pero en la realidad varía con las campañas de esterilización, la época del año y las jornadas de abandono.</li>';
+  html += '<li>La adopción se modela como proporcional a la población (<em>b·y</em>), lo que ignora saturación, capacidad máxima del refugio y listas de espera.</li>';
+  html += '<li>No se consideran muertes, enfermedades, traslados ni camadas no planificadas.</li>';
+  html += '<li>La población se trata como continua; con números muy pequeños de animales el modelo pierde sentido.</li>';
+  html += '<li>La simulación <strong>no es una predicción comprobada</strong>: es un escenario de planificación.</li>';
+  html += '</ul>';
+
+  html += '<h3>Conclusión</h3>';
+  html += '<p>El ejercicio muestra cómo una ecuación diferencial de primer orden, sencilla y verificable analíticamente, ' +
+          'puede apoyar decisiones concretas en una comunidad. Los métodos numéricos de Heun y RK4 reproducen la solución exacta ' +
+          'con fidelidad, y la comparación entre dos tamaños de paso confirma experimentalmente sus órdenes de convergencia: ' +
+          '<strong>' + mejorMetodo + '</strong> ofrece la mayor precisión con el mismo esfuerzo computacional.</p>';
+
+  document.getElementById('interpretacion').innerHTML = html;
+}
+
+/* =====================================================================
+   7. GRÁFICAS A PARTIR DE LOS RESULTADOS
+   ===================================================================== */
+let LAST = null;
+
+function drawMainChart() {
+  if (!LAST) return;
+  const p = LAST.params;
+  const res = LAST.res;
+  const showH2 = document.getElementById('chk-h2').checked;
+
+  // Curva analítica (muestreo fino)
+  const analitica = [];
+  const M = 400;
+  for (let k = 0; k <= M; k++) {
+    const t = (res.finalT) * k / M;
+    analitica.push({ x: t, y: exactSolution(t, p.y0, p.a, p.b) });
+  }
+
+  const series = [
+    {
+      name: 'Analítica',
+      color: '#111827',
+      width: 3,
+      points: analitica
+    },
+    {
+      name: 'Heun (h=' + nf(p.h, 2) + ')',
+      color: '#2563eb',
+      width: 2,
+      dash: [7, 4],
+      marker: 'circle',
+      points: res.heunH.map(function (r) { return { x: r.t, y: r.y }; })
+    },
+    {
+      name: 'RK4 (h=' + nf(p.h, 2) + ')',
+      color: '#dc2626',
+      width: 2,
+      dash: [3, 3],
+      marker: 'square',
+      points: res.rk4H.map(function (r) { return { x: r.t, y: r.y }; })
+    }
+  ];
+
+  if (showH2) {
+    series.push({
+      name: 'Heun (h/2)',
+      color: '#93c5fd',
+      width: 1.6,
+      dash: [2, 3],
+      points: res.heunH2.map(function (r) { return { x: r.t, y: r.y }; })
+    });
+    series.push({
+      name: 'RK4 (h/2)',
+      color: '#fca5a5',
+      width: 1.6,
+      dash: [2, 3],
+      points: res.rk4H2.map(function (r) { return { x: r.t, y: r.y }; })
+    });
+  }
+
+  drawPlot(document.getElementById('chart-main'), series, {
+    xLabel: 'Tiempo t [semanas]',
+    yLabel: 'Mascotas y(t)',
+    title: 'Población del refugio: exacta vs. Heun vs. RK4',
+    xMin: 0,
+    xMax: res.finalT
+  });
+
+  document.getElementById('legend-h').textContent =
+    'Intervalo: 0 a ' + nf(res.finalT, 2) + ' semanas · h = ' + nf(p.h, 3) + ' · h/2 = ' + nf(p.h / 2, 3);
+}
+
+function drawErrorChart() {
+  if (!LAST) return;
+  const res = LAST.res;
+
+  function toPoints(rows) {
+    return rows.filter(function (r) { return r.absErr !== null; })
+               .map(function (r) { return { x: r.t, y: Math.max(r.absErr, 1e-16) }; });
+  }
+
+  const series = [
+    { name: 'Heun (h)', color: '#2563eb', width: 2, marker: 'circle', points: toPoints(res.heunH) },
+    { name: 'RK4 (h)', color: '#dc2626', width: 2, marker: 'square', points: toPoints(res.rk4H) },
+    { name: 'Heun (h/2)', color: '#93c5fd', width: 1.6, dash: [3, 3], points: toPoints(res.heunH2) },
+    { name: 'RK4 (h/2)', color: '#fca5a5', width: 1.6, dash: [3, 3], points: toPoints(res.rk4H2) }
+  ];
+
+  drawPlot(document.getElementById('chart-error'), series, {
+    xLabel: 'Tiempo t [semanas]',
+    yLabel: 'Error absoluto |y(t) − yᵢ|',
+    title: 'Evolución del error absoluto (escala logarítmica)',
+    xMin: 0,
+    xMax: res.finalT,
+    logY: true
+  });
+}
+
+/* =====================================================================
+   8. EJECUCIÓN PRINCIPAL
+   ===================================================================== */
+function runSimulation() {
+  const check = validateParams();
+  if (!check.ok) {
+    showMessage('<strong>Revisa los datos ingresados:</strong><br>• ' + check.errors.join('<br>• '), 'error');
+    document.getElementById('results').classList.add('hidden');
+    return;
+  }
+
+  const p = check.params;
+  const h2 = p.h / 2;
+  const tmax = p.tmax;
+
+  // Cálculos
+  const heunH  = computeErrors(heunMethod(p.y0, p.a, p.b, p.h, tmax), p.y0, p.a, p.b);
+  const rk4H   = computeErrors(rk4Method(p.y0, p.a, p.b, p.h, tmax), p.y0, p.a, p.b);
+  const heunH2 = computeErrors(heunMethod(p.y0, p.a, p.b, h2, tmax), p.y0, p.a, p.b);
+  const rk4H2  = computeErrors(rk4Method(p.y0, p.a, p.b, h2, tmax), p.y0, p.a, p.b);
+
+  const sH  = summaryStats(heunH);
+  const sR  = summaryStats(rk4H);
+  const sH2 = summaryStats(heunH2);
+  const sR2 = summaryStats(rk4H2);
+
+  sH.h = p.h; sR.h = p.h; sH2.h = h2; sR2.h = h2;
+
+  LAST = {
+    params: p,
+    res: {
+      heunH: heunH, rk4H: rk4H,
+      heunH2: heunH2, rk4H2: rk4H2,
+      finalT: sH.finalT
+    }
+  };
+
+  // Render
+  document.getElementById('results').classList.remove('hidden');
+  buildKPIs(p, sH, sR, sH2, sR2);
+  buildRowsTable(heunH, rk4H);
+  buildConvergenceTable(sH, sH2, sR, sR2);
+  buildInterpretation(p, sH, sR, sH2, sR2);
+
+  // Gráficas (tras un frame para que el canvas tenga tamaño)
+  requestAnimationFrame(function () {
+    drawMainChart();
+    drawErrorChart();
+  });
+
+  showMessage('✔ Simulación ejecutada correctamente. Se compararon los pasos h = ' +
+              nf(p.h, 3) + ' y h/2 = ' + nf(h2, 3) + ' semanas con ' +
+              sH.nSteps + ' y ' + sH2.nSteps + ' pasos respectivamente.', 'ok');
+
+  document.getElementById('results').scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+
+/* =====================================================================
+   9. EVENTOS E INICIALIZACIÓN
+   ===================================================================== */
+document.getElementById('btn-run').addEventListener('click', runSimulation);
+
+document.getElementById('btn-reset').addEventListener('click', function () {
+  document.getElementById('in-y0').value = 60;
+  document.getElementById('in-a').value = 8;
+  document.getElementById('in-b').value = 0.25;
+  document.getElementById('in-h').value = 2;
+  document.getElementById('in-tmax').value = 24;
+  document.getElementById('msg').className = 'msg';
+  runSimulation();
+});
+
+document.getElementById('chk-h2').addEventListener('change', drawMainChart);
+
+// Redibujar al cambiar el tamaño de la ventana
+let resizeTimer = null;
+window.addEventListener('resize', function () {
+  clearTimeout(resizeTimer);
+  resizeTimer = setTimeout(function () {
+    if (LAST) { drawMainChart(); drawErrorChart(); }
+  }, 180);
+});
+
+// Ejecución automática al cargar
+window.addEventListener('load', function () {
+  setTimeout(runSimulation, 250);
+});
+</script>
+</body>
+</html>
